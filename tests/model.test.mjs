@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createProduct, filterProducts, createSpace } from '../model.mjs';
+
+const spaces = [
+  { id: 'personal', name: 'Pessoal' },
+  { id: 'family', name: 'Família' },
+  { id: 'company', name: 'Empresa' }
+];
+
+test('creates a product only in a known space with trimmed required fields', () => {
+  const item = createProduct({ name: '  Liquidificador  ', spaceId: 'family', category: 'Cozinha', store: 'Worten' }, spaces);
+  assert.equal(item.name, 'Liquidificador');
+  assert.equal(item.spaceId, 'family');
+  assert.equal(item.store, 'Worten');
+  assert.equal(item.category, 'Cozinha');
+  assert.ok(item.id);
+  assert.throws(() => createProduct({ name: ' ', spaceId: 'family' }, spaces), /nome/i);
+  assert.throws(() => createProduct({ name: 'Fone', spaceId: 'other' }, spaces), /espaço/i);
+});
+
+test('search is accent insensitive and respects space boundaries', () => {
+  const items = [
+    { name: 'Câmera', model: 'X1', category: 'Eletrônicos', spaceId: 'family' },
+    { name: 'Camera de vídeo', model: 'X2', category: 'Pessoal', spaceId: 'personal' }
+  ];
+  assert.equal(filterProducts(items, { search: 'camera', spaceId: 'family' }).length, 1);
+  assert.equal(filterProducts(items, { search: 'x2', spaceId: 'family' }).length, 0);
+  assert.equal(filterProducts(items, { search: 'x2', spaceId: 'all' }).length, 1);
+});
+
+test('creates a named space without duplicating an existing name', () => {
+  const space = createSpace('  Casa de praia  ', spaces);
+  assert.equal(space.name, 'Casa de praia');
+  assert.ok(space.id);
+  assert.throws(() => createSpace('FAMÍLIA', spaces), /existe/i);
+});

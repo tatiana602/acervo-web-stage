@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f7f4"><title>Acervo — suas compras em ordem</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar"><div class="brand"><span class="brandmark" aria-hidden="true">a.</span><span>acervo<span class="branddot">.</span></span></div><button id="new-space" class="subtle-button" type="button">+ Espaço</button></header>
+    <main>
+      <section class="intro"><div><p class="eyebrow">SEU ACERVO</p><h1>Tudo em seu lugar.</h1><p class="subtitle">Produtos, comprovantes e manuais — sem procurar nas gavetas.</p></div><button id="add-top" class="primary desktop-add" type="button">+ Adicionar produto</button></section>
+      <section class="notice" role="note"><span aria-hidden="true">◎</span><p><strong>Protótipo local:</strong> seus dados ficam neste navegador. Espaços organizam seus produtos; convite de pessoas e sincronização ainda não estão disponíveis.</p></section>
+      <section class="workspace" aria-label="Produtos"><div class="section-head"><div><p class="eyebrow">ORGANIZAÇÃO</p><h2>Meus produtos <span id="count" class="count">0</span></h2></div></div>
+        <div class="toolbar"><label class="search"><span aria-hidden="true">⌕</span><span class="sr-only">Buscar produtos</span><input id="search" type="search" placeholder="Buscar por nome, modelo, loja…" autocomplete="off"></label><div id="space-filters" class="filters" aria-label="Filtrar por espaço"></div></div>
+        <div id="product-list" class="product-grid" aria-live="polite"></div>
+        <div id="empty" class="empty" hidden><div class="empty-art" aria-hidden="true">□<span>◈</span></div><h3 id="empty-title">Seu acervo começa aqui</h3><p id="empty-copy">Adicione um produto e guarde o comprovante junto da ficha.</p><button id="empty-add" class="primary" type="button">Adicionar produto</button></div>
+      </section>
+    </main>
+    <nav class="mobile-nav" aria-label="Navegação"><button id="home-nav" class="active" type="button">⌂<span>Produtos</span></button><button id="add-nav" class="add-nav" type="button" aria-label="Adicionar produto">+</button><button id="spaces-nav" type="button">▦<span>Espaços</span></button></nav>
+  </div>
+  <dialog id="product-dialog" class="sheet"><form id="product-form" method="dialog"><div class="dialog-head"><div><p class="eyebrow">FICHA DO PRODUTO</p><h2 id="form-title">Adicionar produto</h2></div><button class="icon-button close" type="button" aria-label="Fechar">×</button></div><p class="hint">Comece com o que você sabe. Dá para completar depois.</p>
+    <div class="fields"><label class="full">Nome do produto <span>*</span><input name="name" required maxlength="100" placeholder="Ex.: Liquidificador Philips"></label><label>Modelo<input name="model" maxlength="80" placeholder="Ex.: HR2221"></label><label>Fabricante<input name="manufacturer" maxlength="80" placeholder="Ex.: Philips"></label><label>Categoria<select name="category"><option>Eletrônicos</option><option>Cozinha</option><option>Casa</option><option>Eletrodomésticos</option><option>Cuidados pessoais</option><option>Outros</option></select></label><label>Espaço <span>*</span><select name="spaceId" id="product-space" required></select></label><label>Loja<input name="store" maxlength="100" placeholder="Ex.: Worten"></label><label>Data da compra<input name="purchaseDate" type="date"></label><label>Garantia até <small>(confirme no documento)</small><input name="warrantyEnd" type="date"></label><label class="full">Manual — link oficial<input name="manualUrl" type="url" inputmode="url" placeholder="https://fabricante.com/manual.pdf"></label><label class="full">Comprovante <small>(JPG, PNG ou PDF; até 12 MB)</small><input id="receipt" name="receipt" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><span id="receipt-current" class="file-note"></span></label><label class="full">Observações<textarea name="notes" rows="3" maxlength="1000" placeholder="Número de série, acessórios, observações…"></textarea></label></div>
+    <p id="form-error" class="form-error" role="alert" hidden></p><div class="form-actions"><button class="secondary close" type="button">Cancelar</button><button class="primary" type="submit">Salvar produto</button></div></form></dialog>
+  <dialog id="detail-dialog" class="sheet detail-sheet"><div class="dialog-head"><div><p id="detail-space" class="eyebrow"></p><h2 id="detail-name"></h2></div><button class="icon-button close" type="button" aria-label="Fechar">×</button></div><div id="detail-content"></div><div class="detail-actions"><button id="edit-product" class="secondary" type="button">Editar ficha</button><button id="delete-product" class="danger" type="button">Excluir</button></div></dialog>
+  <dialog id="space-dialog" class="sheet small-sheet"><form id="space-form" method="dialog"><div class="dialog-head"><div><p class="eyebrow">ORGANIZAÇÃO</p><h2>Novo espaço</h2></div><button class="icon-button close" type="button" aria-label="Fechar">×</button></div><p class="hint">Por enquanto, o espaço organiza produtos só neste navegador. Compartilhamento virá depois.</p><label>Nome do espaço <span>*</span><input name="spaceName" required maxlength="40" placeholder="Ex.: Casa de praia"></label><p id="space-error" class="form-error" role="alert" hidden></p><div class="form-actions"><button class="secondary close" type="button">Cancelar</button><button class="primary" type="submit">Criar espaço</button></div></form></dialog>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>
