@@ -1,9 +1,11 @@
-import { createProduct, createSpace, filterProducts, validateReceipt } from './model.mjs';
+import { createProduct, createSpace, filterProducts, validateReceipt } from './model.mjs?v=ocr-20261218';
+import { extractReceiptInfo } from './receipt.mjs?v=ocr-20261218';
+import { readReceipt } from './ocr.mjs?v=ocr-20261218';
 
 const $ = selector => document.querySelector(selector);
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const defaults = [{id:'personal',name:'Pessoal'},{id:'family',name:'Família'},{id:'company',name:'Empresa'}];
-let db, products = [], spaces = [], activeSpace = 'all', selectedId = null, editingId = null, receiptUrl = null, pendingFile = null;
+let db, products = [], spaces = [], activeSpace = 'all', selectedId = null, editingId = null, receiptUrl = null, pendingFile = null, analysis = null, captureRun = 0;
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -63,23 +65,44 @@ function render() {
   $('#product-space').innerHTML = spaces.map(s=>`<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join('');
 }
 function startCapture() {
-  pendingFile = null;
+  captureRun++;
+  pendingFile = null; analysis = null;
   $('#camera-input').value = '';
   $('#archive-input').value = '';
   $('#capture-error').hidden = true;
+  $('#capture-status').hidden = true;
+  $('#manual-fallback').hidden = true;
+  for (const id of ['camera-choice','file-choice']) $('#'+id).disabled = false;
   $('#capture-dialog').showModal();
 }
-function onCaptureSelected(event) {
+async function onCaptureSelected(event) {
   const file = event.target.files[0];
   if (!file) return; // Closing the native picker keeps this step open.
+  const run = ++captureRun;
   try {
+    pendingFile = null;
     pendingFile = validateReceipt(file);
+    $('#capture-error').hidden = true;
+    $('#manual-fallback').hidden = true;
+    for (const id of ['camera-choice','file-choice']) $('#'+id).disabled = true;
+    const status = $('#capture-status');
+    status.hidden = false;
+    const result = await readReceipt(file, message => { status.textContent = message; });
+    if (run !== captureRun || !$('#capture-dialog').open) return;
+    analysis = extractReceiptInfo(result.text);
     $('#capture-dialog').close();
     openAdd();
   } catch (error) {
-    pendingFile = null;
-    $('#capture-error').textContent = error.message;
+    if (run !== captureRun || !$('#capture-dialog').open) return;
+    analysis = null;
+    $('#capture-error').textContent = pendingFile ? `Não foi possível ler a nota: ${error.message || 'erro desconhecido'}. Você pode tentar novamente ou preencher manualmente.` : error.message;
     $('#capture-error').hidden = false;
+    $('#manual-fallback').hidden = !pendingFile;
+  } finally {
+    if (run === captureRun) {
+      $('#capture-status').hidden = true;
+      for (const id of ['camera-choice','file-choice']) $('#'+id).disabled = false;
+    }
   }
 }
 function openAdd(item = null) {
@@ -92,12 +115,21 @@ function openAdd(item = null) {
   $('#receipt-current').textContent = item?.receiptName ? `Atual: ${item.receiptName}. Escolha outro arquivo para substituir.` : pendingFile ? `Selecionado: ${pendingFile.name}. Escolha outro arquivo para substituir.` : '';
   $('#selected-receipt').textContent = pendingFile ? `Comprovante selecionado: ${pendingFile.name}` : '';
   $('#selected-receipt').hidden = !pendingFile;
+  const scanSummary = $('#scan-summary');
+  scanSummary.hidden = !!item || !pendingFile;
+  if (!scanSummary.hidden) scanSummary.textContent = analysis?.additionalItems ? `A nota parece conter ${analysis.additionalItems + 1} itens. Só o primeiro foi preenchido; confira os dados e cadastre os outros separadamente. EAN e série ficaram em branco para evitar associações erradas.` : analysis?.products.length ? 'Dados encontrados na nota. Confira especialmente nome, modelo e número de série antes de salvar.' : analysis ? 'Não identifiquei um produto com segurança. Confira os dados da nota e complete a ficha.' : 'Leitura indisponível. Complete a ficha manualmente.';
   if (item) {
-    for (const key of ['name','model','manufacturer','category','spaceId','store','purchaseDate','warrantyEnd','manualUrl','notes']) {
+    for (const key of ['name','model','manufacturer','category','spaceId','store','purchaseDate','paidPrice','ean','serialNumber','invoiceNumber','warrantyEnd','manualUrl','notes']) {
       if (form.elements[key]) form.elements[key].value = item[key] ?? '';
     }
   } else {
     $('#product-space').value = activeSpace==='all' ? 'personal' : activeSpace;
+    form.elements.category.value = 'Outros';
+    const product = analysis?.products[0] ?? {};
+    const extracted = { ...product, store: analysis?.store, purchaseDate: analysis?.purchaseDate, invoiceNumber: analysis?.invoiceNumber };
+    for (const key of ['name','model','manufacturer','category','store','purchaseDate','paidPrice','ean','serialNumber','invoiceNumber']) {
+      if (extracted[key]) form.elements[key].value = extracted[key];
+    }
   }
   $('#product-dialog').showModal();
 }
@@ -127,8 +159,8 @@ async function openDetail(id) {
   selectedId = id;
   $('#detail-space').textContent = labelFor(item.spaceId)+' · '+item.category;
   $('#detail-name').textContent = item.name;
-  const pairs = [['Modelo',item.model],['Fabricante',item.manufacturer],['Loja',item.store],['Compra',dateLabel(item.purchaseDate)],['Garantia informada até',dateLabel(item.warrantyEnd)]];
-  $('#detail-content').innerHTML = `<p class="detail-description">${escapeHtml(item.model || 'Modelo ainda não informado')}</p><dl class="detail-fields">${pairs.map(([label,value])=>`<div><dt>${label}</dt><dd>${escapeHtml(value || 'Não informado')}</dd></div>`).join('')}</dl><div class="detail-links">${item.receiptName?'<a id="receipt-link" href="#" target="_blank" rel="noopener">Ver comprovante ↗</a>':''}${item.manualUrl?`<a href="${escapeHtml(item.manualUrl)}" target="_blank" rel="noopener noreferrer">Abrir manual ↗</a>`:''}</div>${item.notes?`<p class="detail-notes">${escapeHtml(item.notes)}</p>`:''}<div class="future-feature"><strong>Em desenvolvimento:</strong> leitura automática da nota, pesquisa de manuais e perguntas com IA. Esta ficha não calcula nem confirma cobertura de garantia.</div>`;
+  const pairs = [['Modelo',item.model],['Fabricante',item.manufacturer],['Loja',item.store],['Compra',dateLabel(item.purchaseDate)],['Preço pago',item.paidPrice ? `${item.paidPrice} €` : ''],['EAN',item.ean],['Número de série',item.serialNumber],['Número da fatura',item.invoiceNumber],['Garantia informada até',dateLabel(item.warrantyEnd)]];
+  $('#detail-content').innerHTML = `<p class="detail-description">${escapeHtml(item.model || 'Modelo ainda não informado')}</p><dl class="detail-fields">${pairs.map(([label,value])=>`<div><dt>${label}</dt><dd>${escapeHtml(value || 'Não informado')}</dd></div>`).join('')}</dl><div class="detail-links">${item.receiptName?'<a id="receipt-link" href="#" target="_blank" rel="noopener">Ver comprovante ↗</a>':''}${item.manualUrl?`<a href="${escapeHtml(item.manualUrl)}" target="_blank" rel="noopener noreferrer">Abrir manual ↗</a>`:''}</div>${item.notes?`<p class="detail-notes">${escapeHtml(item.notes)}</p>`:''}<div class="future-feature"><strong>Em desenvolvimento:</strong> pesquisa de manuais, garantia do fabricante e perguntas com IA. A leitura da nota é automática, mas precisa de conferência; esta ficha não calcula nem confirma cobertura de garantia.</div>`;
   if(receiptUrl) URL.revokeObjectURL(receiptUrl);
   receiptUrl = null;
   if(item.receiptName) {
@@ -149,6 +181,8 @@ for (const id of ['add-top', 'add-nav', 'empty-add']) $('#'+id).addEventListener
 $('#camera-choice').addEventListener('click', () => $('#camera-input').click());
 $('#file-choice').addEventListener('click', () => $('#archive-input').click());
 for (const id of ['camera-input', 'archive-input']) $('#'+id).addEventListener('change', onCaptureSelected);
+$('#manual-fallback').addEventListener('click', () => { $('#capture-dialog').close(); openAdd(); });
+$('#capture-dialog').addEventListener('close', () => { captureRun++; });
 $('#receipt').addEventListener('change', event => {
   const file = event.target.files[0];
   if (file) {
@@ -156,7 +190,7 @@ $('#receipt').addEventListener('change', event => {
     $('#selected-receipt').hidden = false;
   }
 });
-$('#product-dialog').addEventListener('close', () => { pendingFile = null; });
+$('#product-dialog').addEventListener('close', () => { pendingFile = null; analysis = null; });
 for(const id of ['new-space','spaces-nav']) $('#'+id).addEventListener('click',()=>{$('#space-error').hidden=true;$('#space-dialog').showModal();});
 $('#home-nav').addEventListener('click',()=>{activeSpace='all';$('#search').value='';render();window.scrollTo({top:0,behavior:'smooth'});});
 $('#search').addEventListener('input',render);

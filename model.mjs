@@ -15,6 +15,8 @@ export function createProduct(input, spaces) {
     id: crypto.randomUUID(), name, spaceId: input.spaceId,
     model: String(input.model ?? '').trim(), category: String(input.category ?? 'Outros').trim() || 'Outros',
     manufacturer: String(input.manufacturer ?? '').trim(), store: String(input.store ?? '').trim(),
+    ean: String(input.ean ?? '').trim(), serialNumber: String(input.serialNumber ?? '').trim(),
+    invoiceNumber: String(input.invoiceNumber ?? '').trim(), paidPrice: String(input.paidPrice ?? '').trim(),
     purchaseDate: input.purchaseDate || '', warrantyEnd: input.warrantyEnd || '',
     manualUrl: String(input.manualUrl ?? '').trim(), notes: String(input.notes ?? '').trim(),
     receiptName: input.receiptName || '', createdAt: new Date().toISOString()

@@ -9,7 +9,11 @@ const spaces = [
 ];
 
 test('creates a product only in a known space with trimmed required fields', () => {
-  const item = createProduct({ name: '  Liquidificador  ', spaceId: 'family', category: 'Cozinha', store: 'Worten' }, spaces);
+  const item = createProduct({ name: '  Liquidificador  ', spaceId: 'family', category: 'Cozinha', store: 'Worten', ean: '4006381333931', serialNumber: 'SN1234567', paidPrice: '219,99', invoiceNumber: 'FRD26X0000/9999999' }, spaces);
+  assert.equal(item.ean, '4006381333931');
+  assert.equal(item.serialNumber, 'SN1234567');
+  assert.equal(item.paidPrice, '219,99');
+  assert.equal(item.invoiceNumber, 'FRD26X0000/9999999');
   assert.equal(item.name, 'Liquidificador');
   assert.equal(item.spaceId, 'family');
   assert.equal(item.store, 'Worten');
