@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createProduct, filterProducts, createSpace } from '../model.mjs';
+import { createProduct, filterProducts, createSpace, validateReceipt } from '../model.mjs';
 
 const spaces = [
   { id: 'personal', name: 'Pessoal' },
@@ -27,6 +27,14 @@ test('search is accent insensitive and respects space boundaries', () => {
   assert.equal(filterProducts(items, { search: 'camera', spaceId: 'family' }).length, 1);
   assert.equal(filterProducts(items, { search: 'x2', spaceId: 'family' }).length, 0);
   assert.equal(filterProducts(items, { search: 'x2', spaceId: 'all' }).length, 1);
+});
+
+test('accepts a receipt photo or PDF and rejects unsupported or oversized files', () => {
+  assert.doesNotThrow(() => validateReceipt({ type: 'image/jpeg', size: 1024, name: 'nota.jpg' }));
+  assert.doesNotThrow(() => validateReceipt({ type: 'application/pdf', size: 1024, name: 'nota.pdf' }));
+  assert.doesNotThrow(() => validateReceipt({ type: 'image/heic', size: 1024, name: 'nota.heic' }));
+  assert.throws(() => validateReceipt({ type: 'text/plain', size: 20, name: 'nota.txt' }), /HEIC ou PDF/);
+  assert.throws(() => validateReceipt({ type: 'application/pdf', size: 13 * 1024 * 1024, name: 'nota.pdf' }), /12 MB/);
 });
 
 test('creates a named space without duplicating an existing name', () => {

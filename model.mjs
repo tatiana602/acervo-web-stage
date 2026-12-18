@@ -21,6 +21,13 @@ export function createProduct(input, spaces) {
   };
 }
 
+export function validateReceipt(file) {
+  if (!file || !['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf'].includes(file.type) || file.size > 12 * 1024 * 1024) {
+    throw new Error('Selecione JPG, PNG, WebP, HEIC ou PDF de até 12 MB.');
+  }
+  return file;
+}
+
 export function filterProducts(products, { search = '', spaceId = 'all' } = {}) {
   const query = normalize(search.trim());
   return products.filter(item => (spaceId === 'all' || item.spaceId === spaceId) &&

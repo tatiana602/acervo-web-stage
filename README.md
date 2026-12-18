@@ -14,8 +14,9 @@ Abra `http://localhost:8765/` no computador. Para testar no celular na mesma red
 
 ## O que já funciona
 
+- Fluxo de captura em duas etapas: **tirar foto ou escolher arquivo primeiro**, depois completar a ficha do produto. A câmera depende do suporte do navegador/dispositivo.
 - Layout adaptado a celular e desktop; cadastro, edição, busca e filtros por espaço.
-- Anexo de um comprovante JPG/PNG/WebP/PDF por produto, armazenado no IndexedDB do navegador (até 12 MB por arquivo).
+- Anexo de um comprovante JPG/PNG/WebP/HEIC/PDF por produto, armazenado no IndexedDB do navegador (até 12 MB por arquivo).
 - Link de manual informado manualmente; data de garantia informada pelo usuário, sem cálculo automático.
 - Criação de espaços adicionais; exclusão de produto e respectivo comprovante.
 

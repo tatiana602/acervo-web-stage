@@ -1,9 +1,9 @@
-import { createProduct, createSpace, filterProducts } from './model.mjs';
+import { createProduct, createSpace, filterProducts, validateReceipt } from './model.mjs';
 
 const $ = selector => document.querySelector(selector);
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const defaults = [{id:'personal',name:'Pessoal'},{id:'family',name:'Família'},{id:'company',name:'Empresa'}];
-let db, products = [], spaces = [], activeSpace = 'all', selectedId = null, editingId = null, receiptUrl = null;
+let db, products = [], spaces = [], activeSpace = 'all', selectedId = null, editingId = null, receiptUrl = null, pendingFile = null;
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -62,12 +62,36 @@ function render() {
   }
   $('#product-space').innerHTML = spaces.map(s=>`<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join('');
 }
+function startCapture() {
+  pendingFile = null;
+  $('#camera-input').value = '';
+  $('#archive-input').value = '';
+  $('#capture-error').hidden = true;
+  $('#capture-dialog').showModal();
+}
+function onCaptureSelected(event) {
+  const file = event.target.files[0];
+  if (!file) return; // Closing the native picker keeps this step open.
+  try {
+    pendingFile = validateReceipt(file);
+    $('#capture-dialog').close();
+    openAdd();
+  } catch (error) {
+    pendingFile = null;
+    $('#capture-error').textContent = error.message;
+    $('#capture-error').hidden = false;
+  }
+}
 function openAdd(item = null) {
   editingId = item?.id ?? null;
+  if (item) pendingFile = null;
   const form = $('#product-form'); form.reset();
   $('#form-error').hidden = true;
-  $('#form-title').textContent = item ? 'Editar produto' : 'Adicionar produto';
-  $('#receipt-current').textContent = item?.receiptName ? `Atual: ${item.receiptName}. Escolha outro arquivo para substituir.` : '';
+  $('#form-step').textContent = item ? 'FICHA DO PRODUTO' : 'NOVA COMPRA · ETAPA 2 DE 2';
+  $('#form-title').textContent = item ? 'Editar produto' : 'Completar ficha';
+  $('#receipt-current').textContent = item?.receiptName ? `Atual: ${item.receiptName}. Escolha outro arquivo para substituir.` : pendingFile ? `Selecionado: ${pendingFile.name}. Escolha outro arquivo para substituir.` : '';
+  $('#selected-receipt').textContent = pendingFile ? `Comprovante selecionado: ${pendingFile.name}` : '';
+  $('#selected-receipt').hidden = !pendingFile;
   if (item) {
     for (const key of ['name','model','manufacturer','category','spaceId','store','purchaseDate','warrantyEnd','manualUrl','notes']) {
       if (form.elements[key]) form.elements[key].value = item[key] ?? '';
@@ -83,8 +107,8 @@ async function saveProduct(event) {
   try {
     const input = Object.fromEntries(new FormData(form));
     input.manualUrl = validManual(input.manualUrl?.trim());
-    const file = $('#receipt').files[0];
-    if(file && (!['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type) || file.size > 12*1024*1024)) throw new Error('Selecione JPG, PNG, WebP ou PDF de até 12 MB.');
+    const file = $('#receipt').files[0] || pendingFile;
+    if (file) validateReceipt(file);
     const previous = products.find(p=>p.id===editingId);
     if (file) input.receiptName = file.name;
     else input.receiptName = previous?.receiptName ?? '';
@@ -121,7 +145,18 @@ $('#space-form').addEventListener('submit',async event => {
   try { const space=createSpace(event.currentTarget.elements.spaceName.value,spaces); await write(['spaces'],tx=>tx.objectStore('spaces').put(space)); activeSpace=space.id; $('#space-dialog').close(); event.currentTarget.reset(); await refresh(); }
   catch(e) {error.textContent=e.message;error.hidden=false;}
 });
-for(const id of ['add-top','add-nav','empty-add']) $('#'+id).addEventListener('click',()=>openAdd());
+for (const id of ['add-top', 'add-nav', 'empty-add']) $('#'+id).addEventListener('click', startCapture);
+$('#camera-choice').addEventListener('click', () => $('#camera-input').click());
+$('#file-choice').addEventListener('click', () => $('#archive-input').click());
+for (const id of ['camera-input', 'archive-input']) $('#'+id).addEventListener('change', onCaptureSelected);
+$('#receipt').addEventListener('change', event => {
+  const file = event.target.files[0];
+  if (file) {
+    $('#selected-receipt').textContent = `Comprovante selecionado: ${file.name}`;
+    $('#selected-receipt').hidden = false;
+  }
+});
+$('#product-dialog').addEventListener('close', () => { pendingFile = null; });
 for(const id of ['new-space','spaces-nav']) $('#'+id).addEventListener('click',()=>{$('#space-error').hidden=true;$('#space-dialog').showModal();});
 $('#home-nav').addEventListener('click',()=>{activeSpace='all';$('#search').value='';render();window.scrollTo({top:0,behavior:'smooth'});});
 $('#search').addEventListener('input',render);
